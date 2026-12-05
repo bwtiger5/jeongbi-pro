@@ -27,13 +27,13 @@ spec=function(){
  for(const k of ['model','year','engine'])if(!s[k]&&aiVehicle[k])$(k).value=aiVehicle[k];
  const approval=root.querySelector('button[onclick="approve()"]');
  $('oil').closest('label').insertAdjacentHTML('beforebegin',btn('Gemini 정비 사양 조회 / 재검사','aiSpec()')+'<p id="aiStatus" role="status" aria-live="polite"></p><div id="aiSources"></div>');
- if(!Object.keys(s).length&&!autoAttempted&&['maker','model','year','engine','market'].every(k=>$(k).value.trim())&&accessToken){autoAttempted=true;aiSpec();}
+ if(!Object.keys(s).length&&!autoAttempted&&['maker','model','year','engine'].every(k=>$(k).value.trim())&&accessToken){autoAttempted=true;aiSpec();}
 };
 async function aiSpec(){
  if(busy)return;
  const status=$('aiStatus'), approval=root.querySelector('button[onclick="approve()"]');
- const vehicle={manufacturer:$('maker').value.trim(),model:$('model').value.trim(),year:$('year').value.trim(),engine:$('engine').value.trim(),market:$('market').value.trim()};
- vehicle.vin=v.vin; if(!vehicle.market)vehicle.market='미확인'; if(!vehicle.vin&&!vehicle.model){status.textContent='VIN 또는 차종을 입력하세요.';return;} if(!confirm('차량 식별 정보(VIN 포함)를 Gemini로 전송합니다. 전송 권한을 확인했습니까?'))return;
+ const vehicle={manufacturer:$('maker').value.trim(),model:$('model').value.trim(),year:$('year').value.trim(),engine:$('engine').value.trim()};
+ vehicle.vin=v.vin; if(!vehicle.vin&&!vehicle.model){status.textContent='VIN 또는 차종을 입력하세요.';return;} if(!confirm('차량 식별 정보(VIN 포함)를 Gemini로 전송합니다. 전송 권한을 확인했습니까?'))return;
  if(!accessToken){status.textContent='AI 연결 설정에서 접근용 비밀번호를 먼저 입력하세요.';return;}
  busy=true;approval.disabled=true;
  const controls=[...root.querySelectorAll('input,select,button')];const states=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);
@@ -46,9 +46,9 @@ async function aiSpec(){
  const map={oil:d.oilGrade,volume:d.oilCapacity,drain:d.drainTorqueNm,filter,filterPN:d.oilFilterPart,airPN:d.airFilterPart};
  for(const [k,val] of Object.entries(map))if(fmt(val))$(k).value=fmt(val); }
  const links=[...new Set((g?.groundingChunks||[]).map(x=>x.web?.uri).filter(x=>typeof x==='string'&&/^https:\/\//i.test(x)))];
- $('source').value=links.join(' / ');
+
  for(const url of links){const a=document.createElement('a');a.href=url;a.textContent=url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='block';a.style.overflowWrap='anywhere';box.append(a);}
- status.textContent='AI 미검증 결과. '+(links.length?'출처가 실제 차량 사양과 일치하는지 확인하세요.':'검색 출처 없음: 제조사 자료를 직접 확인하고 출처를 입력하세요.')+' '+String(d?.notes||'')+(d?'':' / JSON 변환 실패: 위 원문을 확인하고 직접 입력하세요.');
+ status.textContent='AI 미검증 결과. '+(links.length?'출처가 실제 차량 사양과 일치하는지 확인하세요.':'검색 출처 없음: 제조사 자료를 직접 확인하세요.')+' '+String(d?.notes||'')+(d?'':' / JSON 변환 실패: 위 원문을 확인하고 직접 입력하세요.');
  }catch(e){status.textContent='조회 실패: '+e.message+' / 기존 DB 또는 제조사 자료로 수동 입력 가능';}
  finally{busy=false;controls.forEach((e,i)=>e.disabled=states[i]);approval.disabled=false;}
 }
