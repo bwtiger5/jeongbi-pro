@@ -44,8 +44,8 @@ async function aiSpec(){
  if(!status.isConnected)return;
  const fmt=x=>Array.isArray(x)?x.join('–'):x==null||typeof x==='object'?'':String(x);
  if(d){ for(const [k,val] of Object.entries({maker:d.manufacturer,model:d.model,year:d.year,engine:d.engine}))if(!$(k).value&&val)$(k).value=fmt(val); const filter=d.filterTorqueNm!=null?fmt(d.filterTorqueNm):d.filterTurns!=null?fmt(d.filterTurns)+' 회전 (제조사 절차 확인)':'';
- const map={oil:d.oilGrade,volume:d.oilCapacity,drain:d.drainTorqueNm,filter,filterPN:d.oilFilterPart,airPN:d.airFilterPart};
- for(const [k,val] of Object.entries(map))$(k).value=fmt(val); }
+ const capacity=fmt(d.oilCapacity).trim(); const normalizedCapacity=capacity.match(/^(\d+(?:\.\d+)?)\s*(?:L|ℓ|리터)?$/i)?.[1]||capacity; const map={oil:d.oilGrade,volume:normalizedCapacity,drain:d.drainTorqueNm,filter,filterPN:d.oilFilterPart,airPN:d.airFilterPart};
+ for(const [k,val] of Object.entries(map))if(fmt(val).trim())$(k).value=fmt(val); }
  status.textContent=d?'':'응답 형식 오류: 다시 조회하거나 직접 입력하세요.';
  if(d)status.textContent='조회 완료 · 실제 차량 사양 확인 후 승인';
  }catch(e){status.textContent='조회 실패: '+e.message+'';}
