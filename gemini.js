@@ -16,7 +16,40 @@ async function testAI(){accessToken=$('token').value.trim();sessionStorage.setIt
 async function encodePhoto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return {mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',0.88).split(',')[1]};}finally{URL.revokeObjectURL(url);}}
 let aiVehicle={};
 async function aiOCR(){if(busy)return;captureVehicle();if(!photos.plate&&!photos.vin)return alert('사진을 선택하세요');if(!confirm('사진을 Google Gemini로 전송합니다. 고객 정보 전송 권한을 확인했습니까?'))return;busy=true;try{$('status').textContent='Gemini 인식 중…';const images=await Promise.all(Object.values(photos).map(encodePhoto));const {data}=await aiCall({mode:'ocr',images});aiVehicle=data;for(const k of ['plate','vin'])if(data[k]&&$(k))$(k).value=String(data[k]);captureVehicle();$('status').textContent='인식 완료. 실제 VIN과 대조 후 승인하세요.';}catch(e){if($('status'))$('status').textContent=e.message;}finally{busy=false;}}
+const oldLookup=lookup;
+lookup=function(){captureVehicle();if(aiVehicle.vin&&String(aiVehicle.vin).toUpperCase()!==v.vin.trim().toUpperCase())aiVehicle={};oldLookup();};
+let autoAttempted=false;
 const oldSpec=spec;
-spec=function(){oldSpec();if(!s.maker&&aiVehicle.manufacturer)$('maker').value=aiVehicle.manufacturer;for(const k of ['model','year','engine'])if(!s[k]&&aiVehicle[k])$(k).value=aiVehicle[k];root.insertAdjacentHTML('beforeend',btn('Gemini 정비 사양 조회','aiSpec()')+'<p id="aiStatus"></p>');};
-async function aiSpec(){if(busy)return;busy=true;try{const vehicle={manufacturer:$('maker').value,model:$('model').value,year:$('year').value,engine:$('engine').value,market:$('market').value};if(!vehicle.manufacturer||!vehicle.model||!vehicle.year||!vehicle.engine||!vehicle.market)throw Error('제조사, 차종, 연식, 엔진 및 판매 시장을 먼저 확인하세요.');$('aiStatus').textContent='정비 사양 검색 중…';const {data:d,grounding:g}=await aiCall({mode:'spec',vehicle});const map={oil:d.oilGrade,volume:d.oilCapacity,drain:d.drainTorqueNm,filter:d.filterTorqueNm??d.filterTurns,filterPN:d.oilFilterPart,airPN:d.airFilterPart};for(const [k,val] of Object.entries(map))if(val!=null&&$(k))$(k).value=Array.isArray(val)?val.join('–'):typeof val==='object'?'':String(val);const links=(g?.groundingChunks||[]).map(x=>x.web?.uri).filter(Boolean);$('source').value=links.join(' / ');$('aiStatus').textContent='AI 미검증 결과입니다. '+(links.length?'검색 출처를 직접 확인하세요.':'검색 출처 없음: 제조사 자료를 별도로 확인하세요.')+' '+String(d.notes||'');}catch(e){if($('aiStatus'))$('aiStatus').textContent=e.message;}finally{busy=false;}}
-const oldReset=reset;reset=function(){aiVehicle={};oldReset();};home();
+spec=function(){
+ oldSpec();
+ for(const el of root.querySelectorAll('button[onclick="ask()"],button[onclick="importAnswer()"],#answer'))el.remove();
+ if(!s.maker&&aiVehicle.manufacturer)$('maker').value=aiVehicle.manufacturer;
+ for(const k of ['model','year','engine'])if(!s[k]&&aiVehicle[k])$(k).value=aiVehicle[k];
+ const approval=root.querySelector('button[onclick="approve()"]');
+ approval.insertAdjacentHTML('beforebegin',btn('Gemini 정비 사양 조회 / 재검사','aiSpec()')+'<p id="aiStatus" role="status"></p><div id="aiSources"></div>');
+ if(!Object.keys(s).length&&!autoAttempted&&['maker','model','year','engine','market'].every(k=>$(k).value.trim())&&accessToken){autoAttempted=true;aiSpec();}
+};
+async function aiSpec(){
+ if(busy)return;
+ const status=$('aiStatus'), approval=root.querySelector('button[onclick="approve()"]');
+ const vehicle={manufacturer:$('maker').value.trim(),model:$('model').value.trim(),year:$('year').value.trim(),engine:$('engine').value.trim(),market:$('market').value.trim()};
+ if(Object.values(vehicle).some(x=>!x)){status.textContent='제조사, 차종, 연식, 엔진 및 판매 시장을 먼저 입력하세요.';return;}
+ if(!accessToken){status.textContent='AI 연결 설정에서 접근용 비밀번호를 먼저 입력하세요.';return;}
+ busy=true;approval.disabled=true;
+ const controls=[...root.querySelectorAll('input,select,button')];const states=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);
+ try{
+ status.textContent='Gemini 정비 사양 검색 중…';
+ const {data:d,grounding:g}=await aiCall({mode:'spec',vehicle});
+ if(!status.isConnected)return;
+ const fmt=x=>Array.isArray(x)?x.join('–'):x==null||typeof x==='object'?'':String(x);
+ const filter=d.filterTorqueNm!=null?fmt(d.filterTorqueNm):d.filterTurns!=null?fmt(d.filterTurns)+' 회전 (제조사 절차 확인)':'';
+ const map={oil:d.oilGrade,volume:d.oilCapacity,drain:d.drainTorqueNm,filter,filterPN:d.oilFilterPart,airPN:d.airFilterPart};
+ for(const [k,val] of Object.entries(map))$(k).value=fmt(val);
+ const links=[...new Set((g?.groundingChunks||[]).map(x=>x.web?.uri).filter(x=>typeof x==='string'&&/^https:\/\//i.test(x)))];
+ $('source').value=links.join(' / ');
+ const box=$('aiSources');box.replaceChildren();for(const url of links){const a=document.createElement('a');a.href=url;a.textContent=url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='block';a.style.overflowWrap='anywhere';box.append(a);}
+ status.textContent='AI 미검증 결과. '+(links.length?'출처가 실제 차량 사양과 일치하는지 확인하세요.':'검색 출처 없음: 제조사 자료를 직접 확인하고 출처를 입력하세요.')+' '+String(d.notes||'');
+ }catch(e){status.textContent='조회 실패: '+e.message+' / 기존 DB 또는 제조사 자료로 수동 입력 가능';}
+ finally{busy=false;controls.forEach((e,i)=>e.disabled=states[i]);approval.disabled=false;}
+}
+const oldReset=reset;reset=function(){aiVehicle={};autoAttempted=false;oldReset();};home();
