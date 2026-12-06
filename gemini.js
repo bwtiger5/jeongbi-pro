@@ -10,7 +10,7 @@ async function aiCall(body){
 }
 function captureVehicle(){for(const k of ['plate','vin','km'])if($(k))v[k]=$(k).value;}
 const oldHome=home;
-home=function(){oldHome();root.insertAdjacentHTML('beforeend',btn('AI 연결 설정','aiSettings()'));const b=root.querySelector('button[onclick="ocr()"]');b.insertAdjacentHTML('beforebegin',btn('Gemini 사진 인식','aiOCR()'));};
+home=function(){oldHome();root.querySelector('.home-actions').insertAdjacentHTML('beforeend',btn('AI 연결 설정','aiSettings()'));const b=root.querySelector('button[onclick="ocr()"]');b.insertAdjacentHTML('beforebegin',btn('Gemini 사진 인식','aiOCR()'));};
 function aiSettings(){captureVehicle();root.innerHTML='<h1>AI 연결 설정</h1><p>'+API_URL+'</p><label>APP_ACCESS_TOKEN<input id="token" type="password" autocomplete="off"></label><p id="status"></p>'+btn('저장 및 연결 테스트','testAI()')+btn('돌아가기','home()');$('token').value=accessToken;}
 async function testAI(){accessToken=$('token').value.trim();sessionStorage.setItem('jeongbiToken',accessToken);try{$('status').textContent='연결 중…';const r=await aiCall({mode:'test'});$('status').textContent=r.data.status==='connected'?'연결 성공':'응답 확인 필요';}catch(e){$('status').textContent=e.message;}}
 async function encodePhoto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return {mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',0.88).split(',')[1]};}finally{URL.revokeObjectURL(url);}}
