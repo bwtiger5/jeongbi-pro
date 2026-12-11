@@ -28,7 +28,8 @@ spec=function(){
  for(const k of ['model','year','engine'])if(!s[k]&&aiVehicle[k])$(k).value=aiVehicle[k];
  const approval=root.querySelector('button[onclick="approve()"]');
  grid.insertAdjacentHTML('beforebegin',btn('Gemini 정비 사양 조회 / 재검사','aiSpec()')+'<p id="aiStatus" role="status" aria-live="polite"></p><div id="aiSources"></div>');
- if(!Object.keys(s).length&&!autoAttempted&&['maker','model','year','engine'].every(k=>$(k).value.trim())&&accessToken){autoAttempted=true;aiSpec();}
+ grid.insertAdjacentHTML('beforebegin',btn('ChatGPT 정비사양 조회 · 질문 복사','copyOil1014()')+'<details id="oilPromptBox"><summary>질문 직접 복사</summary><textarea id="oilPrompt" readonly rows="4"></textarea></details><label>ChatGPT JSON 답변<textarea id="oilAnswer" rows="4" placeholder="JSON 붙여넣기"></textarea></label>'+btn('JSON 사양 적용','applyOil1014()'));
+
 };
 async function aiSpec(){
  if(busy)return;
