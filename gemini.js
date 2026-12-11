@@ -53,3 +53,6 @@ async function aiSpec(){
  finally{busy=false;controls.forEach((e,i)=>e.disabled=states[i]);approval.disabled=false;}
 }
 const oldReset=reset;reset=function(){aiVehicle={};autoAttempted=false;oldReset();};home();
+
+// Dedicated odometer OCR, separate from plate/VIN photos.
+async function kmPhoto1017(el){const file=el.files?.[0];if(!file||busy)return;const status=$('kmStatus1017'),field=$('km');if(!confirm('계기판 사진을 Gemini로 전송하여 누적 주행거리(ODO)를 읽습니다. 전송하시겠습니까?'))return;busy=true;try{status.textContent='계기판 인식 중…';const {data}=await aiCall({mode:'odometer',images:[await encodePhoto(file)]});if(!field.isConnected)return;const n=data?.km;if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>9999999){status.textContent='누적 주행거리 확인 불가 · 직접 입력 또는 다시 촬영';return;}field.value=String(n);captureVehicle();status.textContent='인식 완료 · 실제 ODO 및 km 단위를 확인하세요.';}catch(e){if(status.isConnected)status.textContent='인식 실패: '+e.message+' / 직접 입력 가능';}finally{busy=false;}}
