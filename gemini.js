@@ -67,3 +67,26 @@ const oldReset=reset;reset=function(){aiVehicle={};autoAttempted=false;oldReset(
 
 // Dedicated odometer OCR, separate from plate/VIN photos.
 async function kmPhoto1017(el){const file=el.files?.[0];if(!file||busy)return;const status=$('kmStatus1017'),field=$('km');if(!confirm('계기판 사진을 Gemini로 전송하여 누적 주행거리(ODO)를 읽습니다. 전송하시겠습니까?'))return;busy=true;try{status.textContent='계기판 인식 중…';const {data}=await aiCall({mode:'odometer',images:[await encodePhoto(file)]});if(!field.isConnected)return;const n=data?.km;if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>9999999){status.textContent='누적 주행거리 확인 불가 · 직접 입력 또는 다시 촬영';return;}field.value=String(n);captureVehicle();status.textContent='인식 완료 · 실제 ODO 및 km 단위를 확인하세요.';}catch(e){if(status.isConnected)status.textContent='인식 실패: '+e.message+' / 직접 입력 가능';}finally{busy=false;}}
+
+// v12.5.1: VIN-only identification, separate from photo OCR.
+const home1251=home;
+const vinFields1251={manufacturer:'제조사',model:'차종',year:'연식',engine:'엔진 형식',displacement:'배기량',variant:'세부 트림'};
+function vinPreview1251(){
+ const panel=$('vinPreview1251');if(!panel)return;
+ const vin=$('vin').value.toUpperCase().replace(/\s/g,'');
+ panel.textContent=aiVehicle.vin===vin&&vin?Object.entries(vinFields1251).map(([k,l])=>l+': '+(aiVehicle[k]||'미확인')).join(' / ')+' — AI 미검증, 실제 차량과 대조 필요':'';
+}
+home=function(){home1251();$('vin').closest('.vehicle-row').insertAdjacentHTML('afterend',btn('VIN으로 Gemini 차량 정보 조회','vinLookup1251()')+'<p id="vinPreview1251" role="status"></p>');$('vin').addEventListener('input',vinPreview1251);vinPreview1251();};
+async function vinLookup1251(){
+ if(busy)return;captureVehicle();const field=$('vin'),status=$('status');const vin=field.value.toUpperCase().replace(/\s/g,'');
+ if(!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){status.textContent='VIN 17자리를 확인하세요 (I, O, Q 제외).';return;}
+ if(!confirm('VIN만 Google Gemini로 전송합니다. 전송 권한을 확인했습니까?'))return;
+ field.value=vin;v.vin=vin;const token=accessToken;busy=true;const controls=[...root.querySelectorAll('button,input')],states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);
+ try{status.textContent='VIN 차량 정보 조회 중…';const {data}=await aiCall({mode:'vinLookup',vin});if(!field.isConnected||token!==accessToken||root.hidden)return;
+ if(!data||data.vin!==vin)throw Error('VIN 응답 불일치');
+ const result={vin};for(const k of Object.keys(vinFields1251)){const x=data[k];if((typeof x==='string'||typeof x==='number')&&String(x).length<=150&&!/^(null|unknown|미확인|확인 불가|추정)$/i.test(String(x).trim()))result[k]=String(x).trim();}
+ if(result.year&&!/^\d{4}$/.test(result.year))delete result.year;
+ if(!Object.keys(vinFields1251).some(k=>result[k]))throw Error('확인 가능한 차량 정보가 없습니다. 수동 입력하세요.');
+ aiVehicle=result;vinPreview1251();status.textContent='AI 차량 정보 조회 완료. 실제 차량과 대조 후 승인하세요.';
+ }catch(e){if(status.isConnected&&token===accessToken)status.textContent='VIN 조회 실패: '+e.message;}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i]);}
+}
