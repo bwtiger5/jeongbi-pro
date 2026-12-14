@@ -213,3 +213,38 @@ jobMenu = async function(){
   const retry=document.createElement('button');retry.textContent='다시 조회';retry.onclick=()=>jobMenu();panel.append(retry);
  }
 };
+
+// v12.3: schema-driven controls with legacy ID adapters.
+const oilIds123={oilGrade:'oil',oilCapacity:'volume',drainTorqueNm:'drain',filterTorqueNm:'filter',filterTurns:'filterTurns123',oilFilterPart:'filterPN',airFilterPart:'airPN'};
+function schemaControls123(kind){
+ const row=serviceCatalog122.get(kind);if(!row)throw Error('서비스 설정을 다시 조회하세요.');
+ const schema=row.schema, expected=kind==='oil'?Object.keys(oilIds123):Object.keys(kind==='brake'?brakeFields106:tireFields107);
+ if(schema.version!==1||schema.fields.length!==expected.length||expected.some(k=>schema.fields.filter(f=>f.key===k).length!==1)||schema.fields.some(f=>!['text','number','numberRange','select','textarea'].includes(f.type)))throw Error('지원하지 않는 Schema입니다.');
+ const positions=kind==='oil'?[{key:''}]:schema.positions;
+ if(kind!=='oil'&&(!Array.isArray(positions)||positions.length!==2||positions.map(p=>p.key).join(',')!=='front,rear'))throw Error('차축 설정 오류');
+ for(const p of positions){
+ const ids=k=>kind==='oil'?oilIds123[k]:kind==='brake'?p.key+'_'+k:'t107_'+p.key+'_'+k;
+ const anchor=$(ids(expected[0]))?.closest('label');if(!anchor)throw Error('기존 입력 화면 연결 오류');
+ const panel=document.createElement('div');anchor.before(panel);
+ const old=new Map(expected.map(k=>[k,$(ids(k))]));
+ for(const f of schema.fields){
+ const prev=old.get(f.key),label=document.createElement('label');label.textContent=f.label+(f.unit?' ('+f.unit+')':'')+(f.critical?' · 안전 필수':'')+(f.inventoryCheck?' · 재고 확인 대상':'');
+ const el=document.createElement(f.type==='select'?'select':f.type==='textarea'?'textarea':'input');el.id=ids(f.key);
+ if(f.type==='select'){for(const value of ['',...(f.options||[])]){const o=document.createElement('option');o.value=value;o.textContent=value||'확인 필요';el.append(o);}}
+ else if(f.type==='number')el.inputMode='decimal';
+ el.value=prev?.value||'';if(kind==='oil'&&f.key==='filterTurns'&&old.get('filterTorqueNm')?.value&&!/^\d+(?:\.\d+)?(?:\s*[-–~]\s*\d+(?:\.\d+)?)?$/.test(old.get('filterTorqueNm').value)){el.value=old.get('filterTorqueNm').value;}
+ if(kind==='oil'&&f.key==='filterTorqueNm'&&el.value&&!/^\d+(?:\.\d+)?(?:\s*[-–~]\s*\d+(?:\.\d+)?)?$/.test(el.value))el.value='';
+ label.append(el);panel.append(label);
+ if(f.unit==='Nm'){const hint=document.createElement('small');label.append(hint);const refresh=()=>{const m=el.value.trim().match(/^(\d+(?:\.\d+)?)(?:\s*[-–~]\s*(\d+(?:\.\d+)?))?$/);hint.textContent=m&&+m[1]>0&&(!m[2]||+m[2]>=+m[1])?[m[1],m[2]].filter(Boolean).map(n=>(+n*10.197162).toFixed(1)).join('–')+' kgf·cm':'';};el.addEventListener('input',refresh);refresh();}
+ if(f.requiredWhen){const hint=document.createElement('small');hint.textContent=({bracketRemoved:'브라켓 탈거 시 필수 (미탈거는 미탈거 입력)',EPBApplicable:'EPB 적용 시 필수',TPMSApplicable:'TPMS 적용 시 필수'})[f.requiredWhen]||'조건 확인 필요';label.append(hint);}
+ }
+ for(const prev of old.values())if(prev)prev.closest('label')?.remove();
+ }
+}
+const legacySelect123=selectJob,legacySpec123=spec,legacyTire123=tireSetup107;
+function schemaFail123(e){root.replaceChildren();const p=document.createElement('p');p.textContent='정비 입력 화면 오류: '+e.message;root.append(p);const b=document.createElement('button');b.textContent='서비스 다시 조회';b.onclick=jobMenu;root.append(b);}
+spec=function(){legacySpec123();try{schemaControls123('oil');}catch(e){schemaFail123(e);}};
+tireSetup107=function(restore=false){legacyTire123(restore);try{schemaControls123('tire');}catch(e){schemaFail123(e);}};
+selectJob=function(k){legacySelect123(k);if(k==='brake')try{schemaControls123(k);}catch(e){schemaFail123(e);}};
+// Preview release: do not enter legacy workflows with partially adapted data.
+for(const name of ['approve','brakeStock106','tireStock107']){const previous=window[name];if(typeof previous==='function')window[name]=function(){alert('v12.3 입력 화면 검증용입니다. 실제 정비 작업은 Workflow 통합 및 검증 후 사용하세요.');};}
