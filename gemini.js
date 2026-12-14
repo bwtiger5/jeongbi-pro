@@ -39,7 +39,7 @@ spec=function(){
  for(const k of ['model','year','engine'])if(!s[k]&&aiVehicle[k])$(k).value=aiVehicle[k];
  const approval=root.querySelector('button[onclick="approve()"]');
  grid.insertAdjacentHTML('beforebegin',btn('Gemini 정비 사양 조회 / 재검사','aiSpec()')+'<p id="aiStatus" role="status" aria-live="polite"></p><div id="aiSources"></div>');
- grid.insertAdjacentHTML('beforebegin',btn('ChatGPT 정비사양 조회 · 질문 복사','copyOil1014()')+'<details id="oilPromptBox"><summary>질문 직접 복사</summary><textarea id="oilPrompt" readonly rows="4"></textarea></details><label>ChatGPT 답변<textarea id="oilAnswer" rows="4" placeholder="답변 전체 붙여넣기"></textarea></label>'+btn('답변 자동 분석 및 적용','applyOil1014()'));
+ grid.insertAdjacentHTML('beforebegin',btn('ChatGPT 정비사양 조회 · 질문 복사','copyOil1014()')+btn('피클(Pickle) 정비사양 조회 · 질문 복사',"copy124('oil','피클')")+'<details id="oilPromptBox"><summary>질문 직접 복사</summary><textarea id="oilPrompt" readonly rows="4"></textarea></details><label>ChatGPT / 피클 답변<textarea id="oilAnswer" rows="4" placeholder="답변 전체 붙여넣기"></textarea></label>'+btn('답변 자동 분석 및 적용','applyOil1014()'));
 
 };
 async function aiSpec(){
