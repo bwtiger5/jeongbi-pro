@@ -10,7 +10,7 @@ async function authRequest(path, body, token=accessToken){
  if(!r.ok||!o.success){const e=new Error(o.error||'HTTP '+r.status);e.status=r.status;throw e;}
  return o;
 }
-function clearSession(){accessToken='';sessionStorage.removeItem('jeongbiSession');root.hidden=true;accountBar.hidden=true;}
+function clearSession(){personalSettings=null;accessToken='';sessionStorage.removeItem('jeongbiSession');root.hidden=true;accountBar.hidden=true;}
 function loginScreen(message='',register=false){
  root.hidden=true;accountBar.hidden=true;authPanel.hidden=false;
  authPanel.innerHTML=`<h1>${register?'초대 회원가입':'로그인'}</h1><form id="authForm"><label>이메일<input name="email" type="email" autocomplete="username" required></label>${register?'<label>이름<input name="name" required maxlength="100"></label><label>초대 코드<input name="token" required autocomplete="off"></label>':''}<label>비밀번호<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" required ${register?'minlength="12"':''}></label><button type="submit">${register?'가입':'로그인'}</button></form><button id="authSwitch">${register?'로그인으로':'초대 회원가입'}</button><p id="authMessage" role="status"></p>`;
@@ -27,7 +27,7 @@ async function verifySession(){
  const owner=localStorage.getItem('jeongbiLocalOwner');
  if(owner&&owner!==u.id)throw Error('이 브라우저의 정비 데이터는 다른 계정에 연결되어 있습니다. 별도 브라우저 프로필을 사용하세요.');
  if(!owner){if(!confirm('이 브라우저의 기존 차량, 정비 이력 및 사진을 현재 계정에 연결할까요? 공유 기기에서는 별도 브라우저 프로필을 사용하세요.'))throw Error('로컬 데이터 연결 취소');localStorage.setItem('jeongbiLocalOwner',u.id);}
- authPanel.hidden=true;accountBar.hidden=false;accountBar.replaceChildren();const label=document.createElement('p');label.textContent=(u.name||u.email)+' / '+u.role;const b=document.createElement('button');b.textContent='로그아웃';b.onclick=logoutAccount;accountBar.append(label,b);root.hidden=false;home();
+ authPanel.hidden=true;accountBar.hidden=false;accountBar.replaceChildren();const label=document.createElement('p');label.textContent=(u.name||u.email)+' / '+u.role;const b=document.createElement('button');b.textContent='로그아웃';b.onclick=logoutAccount;accountBar.append(label,b);root.hidden=false;try{personalSettings=(await authRequest('/api/settings')).settings;}catch{personalSettings=null;}home();
 }
 async function logoutAccount(){if(!confirm('로그아웃할까요? 진행 중인 미저장 작업은 사라질 수 있습니다.'))return;let failed=false;try{await authRequest('/api/auth/logout',{});}catch{failed=true;}finally{clearSession();if(failed)alert('서버 세션 폐기 실패. 이 기기의 토큰은 삭제했습니다.');location.reload();}}
 (async()=>{if(!accessToken){loginScreen();return;}try{await verifySession();}catch(e){clearSession();loginScreen(e.message);}})();
