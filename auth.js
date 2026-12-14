@@ -7,7 +7,7 @@ async function authRequest(path, body, token=accessToken){
  if(token) headers.Authorization='Bearer '+token;
  const r=await fetch(API_URL+path,{method:body===undefined?'GET':'POST',headers,cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});
  const o=await r.json();
- if(!r.ok||!o.success){const e=new Error(o.error||'HTTP '+r.status);e.status=r.status;throw e;}
+ if(!r.ok||!o.success){const e=new Error((o.error||'HTTP '+r.status)+(o.upstreamStatus?' | Google HTTP '+o.upstreamStatus:'')+(o.upstreamCode?' '+o.upstreamCode:'')+(o.hint?' | '+o.hint:''));e.status=r.status;throw e;}
  return o;
 }
 function clearSession(){personalSettings=null;accessToken='';sessionStorage.removeItem('jeongbiSession');root.hidden=true;accountBar.hidden=true;}
