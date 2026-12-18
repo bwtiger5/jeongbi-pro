@@ -9,19 +9,48 @@ home=function(){
  const el=$('tavilyHome1255'),token=accessToken;
  authRequest('/api/tavily',undefined,token).then(r=>{if(el?.isConnected&&token===accessToken)el.textContent=tavilySummary1255(r.tavily);}).catch(e=>{if(el?.isConnected)el.textContent='Tavily 상태 확인 실패: '+e.message;});
 };
+// v12.5.8: visible test progress, quota checks, timeout and Tavily-specific errors.
+async function tavilySettingsRequest1258(path,body,token){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),35000);
+ try{
+  const r=await fetch(API_URL+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,...(body===undefined?{}:{body:JSON.stringify(body)})});
+  let data;try{data=await r.json();}catch{throw Error('서버 응답 형식 오류 (HTTP '+r.status+')');}
+  if(!r.ok||!data.success){
+   const messages={'Tavily key required':'개인 Tavily API Key를 먼저 등록하세요.','Monthly app credit limit reached or disabled':'월간 앱 한도가 0이거나 소진되었습니다. 한도를 확인하고 저장하세요.','Tavily connection failed':'Tavily 서버 연결 실패','Tavily request failed':'Tavily 요청 실패','Unauthorized':'로그인 세션 만료 · 다시 로그인하세요.','Invalid settings or free plan not confirmed':'무료 플랜 확인 및 월간 한도를 확인하세요.','Confirm free plan and valid key':'무료 플랜을 확인하고 올바른 Tavily Key를 입력하세요.'};
+   const err=new Error((messages[data.error]||data.error||'서버 요청 실패')+' (HTTP '+r.status+(data.upstreamStatus?', Tavily HTTP '+data.upstreamStatus:'')+')');err.tavily=data.tavily;throw err;
+  }
+  return data;
+ }catch(e){if(controller.signal.aborted)throw Error('35초 응답 시간 초과 · 요청이 처리됐을 수 있으므로 사용량을 확인한 뒤 다시 시도하세요.');throw e;}
+ finally{clearTimeout(timer);}
+}
 async function tavilySettings1255(){
  if(busy)return;captureVehicle();
- root.innerHTML='<h1>Tavily 웹 검색 설정</h1><p id="tvStatus1255" role="status">조회 중...</p><section id="tvForm1255" hidden><label>개인 Tavily API Key<input id="tvKey1255" type="password" autocomplete="off" placeholder="tvly-..."></label><label><input id="tvFree1255" type="checkbox" style="width:auto;min-height:0"> Tavily 무료 플랜이며 유료 결제가 연결되지 않았음을 확인했습니다.</label><button id="tvSaveKey1255">Key 등록 / 변경 (한도 0으로 초기화)</button><label>검색 깊이<select id="tvDepth1255"><option value="basic">Basic (1 크레딧/검색)</option><option value="advanced">Advanced (2 크레딧/검색)</option></select></label><label>월간 앱 크레딧 한도 (0~1000)<input id="tvLimit1255" type="number" min="0" max="1000" step="1"></label><button id="tvSave1255">한도 저장</button><button id="tvTest1255">연결 테스트 (1 크레딧)</button><button id="tvDelete1255">Key 삭제</button><p>앱 자체 예상 사용량입니다. 다른 앱의 사용량이나 실제 무료 잔여량은 Tavily 대시보드에서 확인하세요. 0은 검색 차단입니다.</p><p><a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 대시보드</a></p></section>'+btn('돌아가기','home()');
- const panel=$('tvForm1255'),status=$('tvStatus1255'),token=accessToken;
+ root.innerHTML='<h1>Tavily 웹 검색 설정</h1><p id="tvStatus1255" role="status">조회 중...</p><section id="tvForm1255" hidden><label>개인 Tavily API Key<input id="tvKey1255" type="password" autocomplete="off" placeholder="tvly-..."></label><label><input id="tvFree1255" type="checkbox" style="width:auto;min-height:0"> Tavily 무료 플랜이며 유료 결제가 연결되지 않았음을 확인했습니다.</label><button id="tvSaveKey1255">Key 등록 / 변경 (한도 0으로 초기화)</button><label>검색 깊이<select id="tvDepth1255"><option value="basic">Basic (1 크레딧/검색)</option><option value="advanced">Advanced (2 크레딧/검색)</option></select></label><label>월간 앱 크레딧 한도 (0~1000)<input id="tvLimit1255" type="number" min="0" max="1000" step="1"></label><button id="tvSave1255">한도 저장</button><button id="tvTest1255">연결 테스트 (1 크레딧)</button><p id="tvTestResult1258" role="status" aria-live="polite" style="border:1px solid #657585;border-radius:8px;padding:10px;min-height:44px">아직 연결 테스트를 실행하지 않았습니다.</p><button id="tvRefresh1258">사용량 새로고침 (검색 미실행)</button><button id="tvDelete1255">Key 삭제</button><p>앱 자체 예상 사용량입니다. 다른 앱의 사용량이나 실제 무료 잔여량은 Tavily 대시보드에서 확인하세요. 0은 검색 차단입니다.</p><p><a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 대시보드</a></p></section>'+btn('돌아가기','home()');
+ const panel=$('tvForm1255'),status=$('tvStatus1255'),test=$('tvTest1255'),feedback=$('tvTestResult1258'),token=accessToken;
  const active=()=>panel.isConnected&&token===accessToken&&!root.hidden;
- function show(r){if(!active())return;const t=r.tavily;status.textContent=tavilySummary1255(t);$('tvDepth1255').value=t.depth;$('tvLimit1255').value=t.limit;panel.hidden=false;}
+ let current=null;
+ function tell(text,type='info'){if(!active())return;feedback.textContent=text;feedback.style.color=type==='error'?'#ff9999':type==='success'?'#a6e5af':'#ffc247';}
+ function show(r){if(!active())return;const t=r.tavily;if(!t)throw Error('Tavily 설정 응답이 없습니다.');current=t;status.textContent=tavilySummary1255(t);$('tvDepth1255').value=t.depth;$('tvLimit1255').value=t.limit;panel.hidden=false;}
  function free(){if(!$('tvFree1255').checked)throw Error('무료 플랜 및 결제 상태를 확인하세요.');}
- async function run(fn){if(busy)return;busy=true;const controls=[...root.querySelectorAll('button,input,select')];const states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);status.textContent='처리 중...';try{await fn();}catch(e){if(active())status.textContent=e.message;}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i]);}}
- $('tvSaveKey1255').onclick=()=>run(async()=>{free();const key=$('tvKey1255').value.trim();$('tvKey1255').value='';if(!key)throw Error('Key를 입력하세요.');show(await authRequest('/api/tavily/key',{apiKey:key,freePlanConfirmed:true},token));});
- $('tvSave1255').onclick=()=>run(async()=>{free();const raw=$('tvLimit1255').value,limit=Number(raw);if(!raw||!Number.isInteger(limit)||limit<0||limit>1000)throw Error('0~1000 정수 한도를 입력하세요.');show(await authRequest('/api/tavily/settings',{limit,depth:$('tvDepth1255').value,freePlanConfirmed:true},token));});
- $('tvTest1255').onclick=()=>{if(confirm('Tavily 연결 테스트에 1 크레딧을 사용합니다. 계속할까요?'))run(async()=>{show(await authRequest('/api/tavily/test',{},token));if(active())status.textContent+=' · 연결 성공';});};
- $('tvDelete1255').onclick=()=>{if(confirm('개인 Tavily Key를 삭제하고 한도를 0으로 변경할까요?'))run(async()=>show(await authRequest('/api/tavily/key/delete',{},token)));};
- try{show(await authRequest('/api/tavily',undefined,token));}catch(e){if(active())status.textContent='조회 실패: '+e.message;}
+ async function run(fn,message='처리 중...'){
+  if(busy){tell('다른 요청 처리 중입니다. 완료 후 다시 시도하세요.');return;}
+  busy=true;const controls=[...root.querySelectorAll('button,input,select')],states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);tell(message);
+  try{await fn();}catch(e){if(active()){if(e.tavily)show({tavily:e.tavily});tell('실패 · '+e.message,'error');}}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i]);test.textContent='연결 테스트 (1 크레딧)';}
+ }
+ $('tvSaveKey1255').onclick=()=>run(async()=>{free();const key=$('tvKey1255').value.trim();$('tvKey1255').value='';if(!key)throw Error('Key를 입력하세요.');show(await tavilySettingsRequest1258('/api/tavily/key',{apiKey:key,freePlanConfirmed:true},token));tell('Key 등록 완료 · 월간 한도를 저장한 뒤 연결 테스트를 실행하세요.','success');});
+ $('tvSave1255').onclick=()=>run(async()=>{free();const raw=$('tvLimit1255').value,limit=Number(raw);if(!raw||!Number.isInteger(limit)||limit<0||limit>1000)throw Error('0~1000 정수 한도를 입력하세요.');show(await tavilySettingsRequest1258('/api/tavily/settings',{limit,depth:$('tvDepth1255').value,freePlanConfirmed:true},token));tell('한도 저장 완료 · '+tavilySummary1255(current),'success');});
+ test.onclick=()=>{
+  if(busy){tell('다른 요청 처리 중입니다. 잠시 기다려 주세요.');return;}
+  if(!current?.configured){tell('실행 불가 · API Key를 먼저 등록하세요.','error');return;}
+  if(!(current.remaining>=1)){tell('실행 불가 · 저장된 월간 한도가 0이거나 소진되었습니다. 한도를 먼저 저장하세요.','error');return;}
+  if(!confirm('Tavily 연결 테스트에 1 크레딧을 사용합니다. 계속할까요?')){tell('연결 테스트를 취소했습니다.');return;}
+  test.textContent='연결 테스트 진행 중...';
+  return run(async()=>{const r=await tavilySettingsRequest1258('/api/tavily/test',{},token);show(r);if(r.connected!==true)throw Error('검색 연결이 확인되지 않았습니다.');tell('연결 성공 · 검색 결과 '+(Array.isArray(r.results)?r.results.length:0)+'건 · '+tavilySummary1255(r.tavily),'success');},'Tavily 서버 연결 테스트 중… 최대 35초');
+ };
+ $('tvRefresh1258').onclick=()=>run(async()=>{show(await tavilySettingsRequest1258('/api/tavily',undefined,token));tell('사용량 새로고침 완료 · '+tavilySummary1255(current),'success');});
+ $('tvDelete1255').onclick=()=>{if(confirm('개인 Tavily Key를 삭제하고 한도를 0으로 변경할까요?'))run(async()=>{show(await tavilySettingsRequest1258('/api/tavily/key/delete',{},token));tell('Key 삭제 완료','success');});};
+ try{show(await tavilySettingsRequest1258('/api/tavily',undefined,token));}catch(e){if(active())status.textContent='조회 실패: '+e.message;}
 }
 function tavilyPanel1255(kind){
  if(!$('variant124'))return;

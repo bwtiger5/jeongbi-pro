@@ -11,14 +11,25 @@ async function authRequest(path, body, token=accessToken){
  return o;
 }
 function clearSession(){personalSettings=null;accessToken='';sessionStorage.removeItem('jeongbiSession');root.hidden=true;accountBar.hidden=true;}
+// v12.5.6: remember only the login email on this browser profile.
+const rememberedEmailKey1256='jeongbiRememberedLoginEmail';
+function getRememberedEmail1256(){try{return localStorage.getItem(rememberedEmailKey1256)||'';}catch{return '';}}
+function setRememberedEmail1256(email){try{if(email)localStorage.setItem(rememberedEmailKey1256,email);else localStorage.removeItem(rememberedEmailKey1256);}catch{/* Storage may be unavailable in private browsing. */}}
 function loginScreen(message='',register=false){
  root.hidden=true;accountBar.hidden=true;authPanel.hidden=false;
- authPanel.innerHTML=`<h1>${register?'초대 회원가입':'로그인'}</h1><form id="authForm"><label>이메일<input name="email" type="email" autocomplete="username" required></label>${register?'<label>이름<input name="name" required maxlength="100"></label><label>초대 코드<input name="token" required autocomplete="off"></label>':''}<label>비밀번호<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" required ${register?'minlength="12"':''}></label><button type="submit">${register?'가입':'로그인'}</button></form><button id="authSwitch">${register?'로그인으로':'초대 회원가입'}</button><p id="authMessage" role="status"></p>`;
+ authPanel.innerHTML=`<h1>${register?'초대 회원가입':'로그인'}</h1><form id="authForm"><label>이메일<input name="email" type="email" autocomplete="username" required></label>${register?'':'<label style="display:flex;align-items:center;gap:8px;margin:6px 0 12px"><input id="rememberEmail1256" type="checkbox" style="width:24px;height:24px;min-height:0;margin:0;accent-color:#ffc247">이메일 기억하기 (이 기기)</label>'}${register?'<label>이름<input name="name" required maxlength="100"></label><label>초대 코드<input name="token" required autocomplete="off"></label>':''}<label>비밀번호<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" required ${register?'minlength="12"':''}></label><button type="submit">${register?'가입':'로그인'}</button></form><button id="authSwitch">${register?'로그인으로':'초대 회원가입'}</button><p id="authMessage" role="status"></p>`;
  document.getElementById('authMessage').textContent=message;
  document.getElementById('authSwitch').onclick=()=>loginScreen('',!register);
- document.getElementById('authForm').onsubmit=async e=>{
+ const form=document.getElementById('authForm');
+ const remember=document.getElementById('rememberEmail1256');
+ if(!register&&remember){
+  const saved=getRememberedEmail1256();
+  if(saved){form.elements.email.value=saved;remember.checked=true;}
+  remember.onchange=()=>{if(!remember.checked)setRememberedEmail1256('');};
+ }
+ form.onsubmit=async e=>{
   e.preventDefault();const f=e.currentTarget;const b=f.querySelector('button');b.disabled=true;const data=Object.fromEntries(new FormData(f));f.elements.password.value='';
-  try{const o=await authRequest(register?'/api/auth/register':'/api/auth/login',data,'');if(register){loginScreen('가입 완료. 로그인하세요.');return;}if(!o.token)throw Error('세션 토큰 없음');accessToken=o.token;sessionStorage.setItem('jeongbiSession',accessToken);await verifySession();}
+  try{const o=await authRequest(register?'/api/auth/register':'/api/auth/login',data,'');if(register){loginScreen('가입 완료. 로그인하세요.');return;}if(!o.token)throw Error('세션 토큰 없음');accessToken=o.token;sessionStorage.setItem('jeongbiSession',accessToken);await verifySession();setRememberedEmail1256(remember?.checked?String(data.email||'').trim():'');}
   catch(err){clearSession();loginScreen(err.message,register);}finally{data.password='';b.disabled=false;}
  };
 }

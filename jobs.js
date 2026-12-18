@@ -139,8 +139,8 @@ function brakeTorque1013(d,k){
 }
 function applyAnswer109(kind, supplied=null){const status=$(kind==='brake'?'status106':'tstatus107');try{const d=supplied??parseFlexible1022($('answer109').value,kind);if(!d||!['front','rear'].every(a=>d[a]&&typeof d[a]==='object'&&!Array.isArray(d[a])))throw Error('front와 rear 객체가 필요합니다.');const fields=kind==='brake'?brakeFields106:tireFields107;const values=[];for(const a of axleKeys106){for(const k of Object.keys(fields)){const el=$(kind==='brake'?a+'_'+k:'t107_'+a+'_'+k);let x=kind==='brake'&&['guide','bracket'].includes(k)?brakeTorque1013(d[a],k):d[a][k];if(Array.isArray(x)&&x.length===2&&x.every(n=>typeof n==='number'&&Number.isFinite(n)))x=x.join('–');if(x==null)x='';if(typeof x!=='string'&&typeof x!=='number')x='' ;x=String(x).trim();if(el.tagName==='SELECT'&&!['','적용','미적용'].includes(x))x='' ;if(['guide','bracket','wheel','disc','psi'].includes(k)&&x&&!(k==='bracket'&&x==='미탈거')){const parts=x.split(/[–~\-]/).map(Number);if(!/^\d+(\.\d+)?(?:\s*[–~\-]\s*\d+(\.\d+)?)?$/.test(x)||parts.some(n=>n<=0)||parts.length===2&&(k==='psi'||parts[0]>parts[1]))x='' ;}values.push([el,x]);}}document.querySelectorAll('.ref1021').forEach(e=>e.remove());for(const a of axleKeys106){for(const k of ['guide','bracket','wheel']){const el=$(kind==='brake'?a+'_'+k:'t107_'+a+'_'+k);const r=d.referenceTorques?.[a]?.[k];if(el&&d[a][k]==null&&r!=null){const p=document.createElement('p');p.className='ref1021';p.style.color='#ffc247';p.textContent='참고: '+String(r)+' N·m · 적용 미확인';el.insertAdjacentElement('afterend',p);}}}for(const [el,x] of values){el.value=x;if(el.tagName==='INPUT')el.placeholder=x?'':'미확인 · 직접 입력';}$(kind==='brake'?'verified106':'tv107_verified').checked=false;const sources=JSON.stringify(d.sources||[])+' / '+String(d.notes||'')+' / 참고 토크(N·m, 작업 적용 금지): '+JSON.stringify(d.referenceTorques??{});if(kind==='brake')brakeSource106=sources;else tireSource107=sources;status.textContent='';showSpec1011(kind,`입력 ${values.filter(v=>v[1]).length}/${values.length}개 · 미확인 ${values.filter(v=>!v[1]).length}개. 제조사 자료 대조 후 승인하세요.`+(kind==='brake'?' '+axleKeys106.flatMap(a=>['guide','bracket'].filter(k=>!$(a+'_'+k).value).map(k=>axleName106[a]+' '+brakeFields106[k]+' 미확인')).join(' / '):''),sources);}catch(e){status.textContent='답변 적용 실패: '+e.message;}}
 
-function showSpec1011(kind,message,sources){$('summary1011').textContent=message+' · 유사 차량 참고값은 조회 출처 및 참고 사항에서 확인하세요.';$('sources1011').textContent=sources;$('sources1011').closest('details').open=true;$('queryPage1011').hidden=true;$('specPage1011').hidden=false;window.scrollTo(0,0);}
-function showQuery1011(){$('specPage1011').hidden=true;$('queryPage1011').hidden=false;window.scrollTo(0,0);}
+function showSpec1011(kind,message,sources){$('summary1011').textContent=message+' · 유사 차량 참고값은 조회 출처 및 참고 사항에서 확인하세요.';$('sources1011').textContent=sources;$('sources1011').closest('details').open=true;$('queryPage1011').hidden=true;$('specPage1011').hidden=false;lockIdentity1257(true);window.scrollTo(0,0);}
+function showQuery1011(){$('specPage1011').hidden=true;$('queryPage1011').hidden=false;lockIdentity1257(false);window.scrollTo(0,0);}
 function oilVehicle1014(){return Object.fromEntries(['maker','model','year','engine'].map(k=>[k,$(k).value.trim()]));}
 async function copyOil1014(){const vehicle=oilVehicle1014();if(!vehicle.maker||!vehicle.model||!vehicle.year)return alert('제조사, 차종, 연식을 입력하세요.');if(v.vin&&!confirm('복사할 질문에 VIN이 포함됩니다. 계속하시겠습니까?'))return;const q=prompt1022('oil',vehicle);$('oilPrompt').value=q;$('oilPromptBox').open=true;try{await navigator.clipboard.writeText(q);$('aiStatus').textContent='질문 복사 완료 · ChatGPT에 붙여넣으세요.';}catch{$('oilPrompt').select();$('aiStatus').textContent='자동 복사 불가 · 질문을 직접 복사하세요.';}}
 function oilValues1014(d){const fmt=x=>Array.isArray(x)&&x.length===2&&x.every(n=>typeof n==='number'&&Number.isFinite(n))?x.join('–'):typeof x==='string'||typeof x==='number'?String(x).trim():'';const cap=fmt(d.oilCapacity??d.volume);return {oil:fmt(d.oilGrade??d.oil),volume:cap.match(/^(\d+(?:\.\d+)?)\s*(?:L|ℓ|리터)?$/i)?.[1]||'',drain:fmt(d.drainTorqueNm??d.drain).replace(/\s*N\s*[·⋅.]?\s*m$/i,''),filter:fmt(d.filterTorqueNm??d.filter)|| (fmt(d.filterTurns)?fmt(d.filterTurns)+' (제조사 지정 회전 절차 확인)':''),filterPN:fmt(d.oilFilterPart??d.filterPN),airPN:fmt(d.airFilterPart??d.airPN)};}
@@ -260,14 +260,58 @@ function vehicle124(kind){
 function prompt124(kind,vehicle){const row=serviceCatalog122.get(kind);if(!row||!row.ai_prompt.includes('{{vehicle}}'))throw Error('DB Prompt를 다시 조회하세요.');return row.ai_prompt.replaceAll('{{vehicle}}',JSON.stringify(vehicle));}
 function parse124(raw){const t=String(raw).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');const d=JSON.parse(t);if(!d||typeof d!=='object'||Array.isArray(d))throw Error('JSON 객체가 필요합니다.');return d;}
 function value124(f,x){if(x==null)return '';if(f.type==='select')return f.options?.includes(x)?x:'';if(f.type==='number'||f.type==='numberRange'){if(typeof x!=='number'&&typeof x!=='string')return '';const m=String(x).trim().match(f.type==='number'?/^(\d+(?:\.\d+)?)$/:/^(\d+(?:\.\d+)?)(?:\s*[-–~]\s*(\d+(?:\.\d+)?))?$/);return m&&Number.isFinite(+m[1])&&+m[1]>0&&(!m[2]||Number.isFinite(+m[2])&&+m[2]>=+m[1])?[m[1],m[2]].filter(Boolean).join('–'):'';}return typeof x==='string'&&!/^(null|unknown|미확인|확인 불가)$/i.test(x.trim())?x.trim():'';}
-function apply124(kind,d){const row=serviceCatalog122.get(kind);if(!row)throw Error('서비스 설정 없음');const vehicle=vehicle124(kind);for(const k of ['manufacturer','model','year','engine','variant'])if(d[k]!=null&&vehicle[k]&&String(d[k]).trim().toLowerCase()!==String(vehicle[k]).trim().toLowerCase())throw Error('차량 정보 불일치: '+k);const positions=kind==='oil'?['']:['front','rear'];let count=0;const updates=[];for(const p of positions){const o=p?d[p]:d;if(!o||typeof o!=='object'||Array.isArray(o))throw Error('전륜/후륜 JSON 객체가 필요합니다.');for(const f of row.schema.fields){const id=kind==='oil'?oilIds123[f.key]:kind==='brake'?p+'_'+f.key:'t107_'+p+'_'+f.key;const el=$(id);if(!el)throw Error('입력 화면 연결 오류: '+id);const x=value124(f,Object.prototype.hasOwnProperty.call(o,f.key)?o[f.key]:null);updates.push([el,x]);if(x)count++;}}if(!count)throw Error('유효한 사양이 없습니다.');for(const [el,x] of updates){el.value=x;el.dispatchEvent(new Event('input'));}const info='AI 미검증 초안 · 제조사 확인 필요\n출처: '+JSON.stringify(d.sources??[])+'\n참고값 (작업 적용 금지): '+JSON.stringify(d.referenceValues??[])+'\nTPMS: '+JSON.stringify(d.tpmsDetails??{})+'\n비고: '+String(d.notes??'');if(kind==='oil'){$('aiSources').textContent=info;$('aiStatus').textContent=count+'개 입력 · 미확인 값은 공란';}else{showSpec1011(kind,count+'개 입력 · AI 미검증 초안',info);}}
+function apply124(kind,d){const row=serviceCatalog122.get(kind);if(!row)throw Error('서비스 설정 없음');const vehicle=vehicle124(kind);for(const k of ['manufacturer','model','year','engine','variant'])if(d[k]!=null&&vehicle[k]&&String(d[k]).trim().toLowerCase()!==String(vehicle[k]).trim().toLowerCase())throw Error('차량 정보 불일치: '+k);const positions=kind==='oil'?['']:['front','rear'];let count=0;const updates=[];for(const p of positions){const o=p?d[p]:d;if(!o||typeof o!=='object'||Array.isArray(o))throw Error('전륜/후륜 JSON 객체가 필요합니다.');for(const f of row.schema.fields){const id=kind==='oil'?oilIds123[f.key]:kind==='brake'?p+'_'+f.key:'t107_'+p+'_'+f.key;const el=$(id);if(!el)throw Error('입력 화면 연결 오류: '+id);const x=value124(f,Object.prototype.hasOwnProperty.call(o,f.key)?o[f.key]:null);updates.push([el,x]);if(x)count++;}}if(!count)throw Error('유효한 사양이 없습니다.');for(const [el,x] of updates){el.value=x;el.dispatchEvent(new Event('input'));}const info='AI 미검증 초안 · 제조사 확인 필요\n출처: '+JSON.stringify(d.sources??[])+'\n참고값 (작업 적용 금지): '+JSON.stringify(d.referenceValues??[])+'\nTPMS: '+JSON.stringify(d.tpmsDetails??{})+'\n비고: '+String(d.notes??'');if(kind==='oil'){$('aiSources').textContent=info;$('aiStatus').textContent=count+'개 입력 · 미확인 값은 공란';}else{const identityCandidate=['engine','variant'].filter(k=>!vehicle[k]&&knownIdentity1257(d[k])).map(k=>(k==='engine'?'엔진 형식 / 코드':'세부 트림')+': '+knownIdentity1257(d[k]));showSpec1011(kind,count+'개 입력 · AI 미검증 초안',info+(identityCandidate.length?'\n차량 식별 참고 후보 (직접 확인 후 이전 화면에서 입력): '+identityCandidate.join(' / '):''));}}
 function status124(kind){return $(kind==='oil'?'aiStatus':kind==='brake'?'status106':'tstatus107');}
 async function copy124(kind,provider="ChatGPT"){try{const vehicle=vehicle124(kind);if(v.vin&&confirm('VIN을 외부 AI에 제공할까요? 차량번호는 제외됩니다.'))vehicle.vin=v.vin;const q=prompt124(kind,vehicle);const el=$(kind==='oil'?'oilPrompt':'prompt109');el.value=q;el.closest('details').open=true;try{await navigator.clipboard.writeText(q);status124(kind).textContent='질문 복사 완료 · '+provider+' 앱에 붙여넣으세요.';}catch{el.select();status124(kind).textContent='질문을 직접 복사하세요.';}}catch(e){status124(kind).textContent=e.message;}}
 function manual124(kind){try{apply124(kind,parse124($(kind==='oil'?'oilAnswer':'answer109').value));}catch(e){status124(kind).textContent='답변 적용 실패: '+e.message;}}
 async function gemini124(kind){if(busy)return;const status=status124(kind),token=accessToken;try{const vehicle=vehicle124(kind);if(!confirm('차량 제원을 Gemini에 전송합니다. 검색 활성화 여부는 사용량 설정에 따릅니다. 계속할까요?'))return;if(v.vin&&confirm('VIN도 전송할까요?'))vehicle.vin=v.vin;busy=true;status.textContent='Gemini 조회 중…';const r=await aiCall({mode:'catalogSpec',job:kind,vehicle});if(!status.isConnected||token!==accessToken)return;apply124(kind,parse124(r.raw));}catch(e){if(status.isConnected)status.textContent='Gemini 조회 실패: '+e.message;}finally{busy=false;}}
 copyOil1014=()=>copy124('oil');applyOil1014=()=>manual124('oil');aiSpec=()=>gemini124('oil');copyPrompt109=kind=>copy124(kind);applyAnswer109=kind=>manual124(kind);lookupDual1015=kind=>gemini124(kind);
 const spec124=spec,select124=selectJob;
-function identity124(kind){const anchor=kind==='oil'?$('engine')?.closest('label'):$((kind==='brake'?'year106':'tv107_year'))?.closest('label');if(!anchor)return;const panel=document.createElement('div');if(kind!=='oil')panel.innerHTML=input('engine124','엔진 형식 / 코드',s.engine||aiVehicle.engine||'');panel.insertAdjacentHTML('beforeend',input('variant124','세부 트림 / 브레이크·휠 형식',s.variant||aiVehicle.variant||''));anchor.after(panel);}
+// v12.5.7: keep vehicle identification visible before AND after axle-spec lookup.
+function knownIdentity1257(value){
+ const str=typeof value==='string'||typeof value==='number'?String(value).trim():'';
+ return str&&!/^(?:null|undefined|unknown|n\/?a|not applicable|미확인|확인 불가|모름|추정)$/i.test(str)?str:'';
+}
+function identity124(kind){
+ const anchor=kind==='oil'?$('engine')?.closest('label'):$((kind==='brake'?'year106':'tv107_year'))?.closest('label');if(!anchor)return;
+ if($('variant124'))return;
+ const panel=document.createElement('section');panel.id='vehicleIdentity1257';
+ const fromVIN=String(aiVehicle?.vin||'').trim().toUpperCase()===String(v.vin||'').trim().toUpperCase();
+ const engine=knownIdentity1257(s.engine)||(fromVIN?knownIdentity1257(aiVehicle.engine):'');
+ const variant=knownIdentity1257(s.variant)||(fromVIN?knownIdentity1257(aiVehicle.variant):'');
+ if(kind!=='oil'){
+  const ids=kind==='brake'?['maker106','model106','year106']:['tv107_maker','tv107_model','tv107_year'];
+  const query=$('queryPage1011');if(!query||ids.some(id=>!$(id)?.closest('label')))return;
+  const heading=document.createElement('h2');heading.textContent='차량 정보';panel.append(heading);
+  for(const id of ids)panel.append($(id).closest('label'));
+  panel.insertAdjacentHTML('beforeend',input('engine124','엔진 형식 / 코드',engine));
+  query.before(panel);
+ }else anchor.after(panel);
+ panel.insertAdjacentHTML('beforeend',input('variant124','세부 트림 / 브레이크·휠 형식',variant));
+ for(const id of ['engine124','variant124'])if($(id))$(id).placeholder='미확인 · 직접 입력';
+ const hint=document.createElement('small');hint.textContent='VIN 조회 또는 저장된 차량 정보 기준이며 실제 차량과 대조하세요. 확인되지 않은 형식은 직접 입력하세요.';panel.append(hint);
+ if(kind!=='oil'){
+  const fields=[...panel.querySelectorAll('input')];
+  const update=()=>{for(const id of ['engine124','variant124'])if($(id))$(id).setAttribute('aria-invalid',String(!knownIdentity1257($(id).value)));};
+  for(const el of fields)el.addEventListener('input',()=>{
+   update();
+   // Never carry another vehicle's previously entered axle values into a new identity.
+   for(const a of axleKeys106)for(const k of Object.keys(kind==='brake'?brakeFields106:tireFields107)){
+    const specField=$(kind==='brake'?a+'_'+k:'t107_'+a+'_'+k);
+    if(specField){specField.value='';specField.dispatchEvent(new Event('input'));}
+   }
+   const verified=$(kind==='brake'?'verified106':'tv107_verified');if(verified)verified.checked=false;
+   const summary=$('summary1011');if(summary)summary.textContent='차량 정보가 변경되었습니다. 정비 사양을 다시 조회하거나 직접 입력하세요.';
+   const sources=$('sources1011');if(sources)sources.textContent='';
+  });
+  update();
+ }
+}
+function lockIdentity1257(locked){
+ const panel=$('vehicleIdentity1257');if(!panel)return;
+ for(const el of panel.querySelectorAll('input'))el.readOnly=locked;
+}
+
 spec=function(){spec124();identity124('oil');};selectJob=function(k){select124(k);if(k!=='oil')identity124(k);};
 
 // v12.5: explicit community lookup and contribution; never auto-apply safety values.
